@@ -14,6 +14,13 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-3000}:3000"
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-3001}:3001"
+    # 硬件视频编码（可选，强烈推荐）：AMD / Intel 核显或独显把下面两行取消注释，
+    # 把宿主机 /dev/dri 交给容器，启动时自动选 VA-API H.264 硬件编码（AMD 用 radeonsi，
+    # Intel 用 iHD/i965）；容器内用户 abc 会自动加入宿主机 render/video 组。
+    # 也可以叠加 compose.gpu.yaml；NVIDIA 显卡用 compose.nvidia.yaml（需 nvidia-container-toolkit）。
+    # 不传 GPU 时自动使用软件 H.264（x264）。
+    # devices:
+    #   - /dev/dri:/dev/dri
     # Chat analysis reads the database key from the WeChat process.
     cap_add:
       - SYS_PTRACE
@@ -32,6 +39,11 @@ services:
       ENABLE_BROWSER_NOTIFICATIONS: ${ENABLE_BROWSER_NOTIFICATIONS:-true}
       ENABLE_MAGPIE: ${ENABLE_MAGPIE:-true}
       SELKIES_ENABLE_BINARY_CLIPBOARD: ${SELKIES_ENABLE_BINARY_CLIPBOARD:-true}
+      # 视频编码：auto（默认，有 GPU 用硬件编码，否则软件 H.264）/ h264 / h265 / av1 / vp9 / vp8 /
+      # software（强制软件 H.264）/ jpeg。JPEG 永远排在最后。设置 SELKIES_ENCODER 可完全接管。
+      WEHARBOR_ENCODER: ${WEHARBOR_ENCODER:-auto}
+      SELKIES_ENCODER: ${SELKIES_ENCODER:-}
+      # 多 GPU 时可在这里加 DRI_NODE: /dev/dri/renderD129 指定编码用的渲染节点（默认自动选择）。
       # Optional remote access; all off by default. Empty = not set (the web UI
       # under 连接 can configure them instead). See docs/remote-access.md.
       TAILSCALE_ENABLE: ${TAILSCALE_ENABLE:-}

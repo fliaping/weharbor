@@ -440,6 +440,16 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     <div class="wh-sec">通知</div>
     <label class="wh-switch"><span>浏览器通知</span><input type="checkbox" role="switch" data-setting="enabled"></label>
     <label class="wh-switch"><span>微信通知</span><input type="checkbox" role="switch" data-setting="wechat"></label>
+    <div class="wh-sec">画面</div>
+    <div class="wh-field"><span>画质</span>
+      <div class="wh-seg" role="radiogroup" aria-label="画质" data-quality-group>
+        <label><input type="radio" name="weharbor-quality" value="auto" data-local="quality"><span>自动</span></label>
+        <label><input type="radio" name="weharbor-quality" value="high" data-local="quality"><span>高清</span></label>
+        <label><input type="radio" name="weharbor-quality" value="balanced" data-local="quality"><span>均衡</span></label>
+        <label><input type="radio" name="weharbor-quality" value="smooth" data-local="quality"><span>流畅</span></label>
+      </div>
+    </div>
+    <p class="app-hint" data-stream-status></p>
     <div class="wh-sec">偏好</div>
     <label class="wh-switch"><span>启用切换快捷键（本浏览器）</span><input type="checkbox" role="switch" data-local="shortcuts"></label>
     <div class="wh-field"><span>外观</span>
@@ -489,6 +499,17 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     const shortcutHelp = panel.querySelector('[data-shortcut-help]');
     const shortcutToggle = panel.querySelector('[data-local="shortcuts"]');
     const themeInputs = [...panel.querySelectorAll('[data-local="theme"]')];
+    const qualityInputs = [...panel.querySelectorAll('[data-local="quality"]')];
+    const streamStatus = panel.querySelector('[data-stream-status]');
+    const stream = globalThis.WeHarborStream;
+    // e.g. "H.264 · 软件 x264 · 自动（高清） · 延迟 35 ms"
+    const describeStream = (s) => {
+      if (!s) return '';
+      const codec = s.encoder === 'jpeg' ? 'JPEG' : (s.codec || (s.encoder || 'h264enc').replace(/enc.*$/, '').toUpperCase().replace('H264', 'H.264').replace('H265', 'H.265'));
+      const engine = s.hardware === true ? '硬件 ' + s.engine : s.hardware === false ? '软件 ' + (s.engine || '') : '';
+      const mode = s.mode === 'auto' ? '自动（' + s.levelName + '）' : s.modeLabel;
+      return [codec, engine.trim(), mode, s.rtt ? '延迟 ' + Math.round(s.rtt) + ' ms' : ''].filter(Boolean).join(' · ');
+    };
 
     onThemeApplied = (pref, dark) => {
       themeButton.innerHTML = icon(dark ? 'sun' : 'moon');
@@ -695,6 +716,14 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     };
     const appState = (state) => state.restarting ? ['busy', '处理中'] : state.running
       ? ['ok', state.active ? '前台' : '运行中'] : ['off', '未启动'];
+    let streamSignature = '';
+    const renderStream = (s) => {
+      for (const input of qualityInputs) input.checked = input.value === s.mode;
+      streamStatus.textContent = '当前：' + describeStream(s) +
+        (s.jpeg ? '（已退回 JPEG）' : '') + (s.mode === 'auto' ? '。自动模式会按网络延迟和拥塞调整帧率与码率。' : '');
+      const signature = [s.mode, s.levelName, s.encoder, s.jpeg, s.codec, s.hardware].join('|');
+      if (signature !== streamSignature) { streamSignature = signature; renderStatus(); }
+    };
     const renderStatus = () => {
       const chip = (label, [state, text], action, title) => '<button type="button" class="wh-chip" data-state="' + state + '" data-action="' + action +
         '" title="' + title + '：' + text + '"><span class="wh-dot"></span><span class="wh-chip-label">' + label + ' <span>' + text + '</span></span></button>';
@@ -702,6 +731,11 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
       chips.innerHTML = [
         chip('微信', appState(status.wechat || {}), 'settings', '微信'),
         chip('脱敏网关', gateway, 'view-magpie', 'Magpie 本地脱敏模型网关'),
+        stream ? (() => {
+          const s = stream.status();
+          const text = s.jpeg ? 'JPEG' : s.mode === 'auto' ? '自动·' + s.levelName : s.modeLabel;
+          return chip('画质', [s.jpeg ? 'warn' : 'ok', text], 'settings', '画面 ' + describeStream(s));
+        })() : '',
       ].join('');
     };
     const render = () => {
@@ -790,6 +824,9 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
         {id: 'theme', group: '偏好', icon: document.documentElement.dataset.weharborTheme === 'dark' ? 'sun' : 'moon',
           label: document.documentElement.dataset.weharborTheme === 'dark' ? '切换到浅色外观' : '切换到深色外观', hint: '外观',
           words: 'theme dark light waiguan 主题 深色 浅色', run: toggleTheme},
+        ...(stream ? Object.entries(stream.logic.MODES).map(([mode, meta]) => ({id: 'quality:' + mode, group: '画质', icon: 'monitor',
+          label: '画质：' + meta.label, hint: meta.hint, words: 'quality huazhi 画质 清晰 流畅 fps bitrate encoder ' + mode,
+          current: stream.getMode() === mode, run: () => stream.setMode(mode)})) : []),
         {id: 'settings', group: '偏好', icon: 'settings', label: '应用管理', hint: '窗口、重启与通知',
           keys: readShortcutsEnabled() ? [SHORTCUT_PREFIX.replace('+', ''), '0'] : [], words: 'settings guanli 设置 通知 notifications restart', run: () => openPanel()},
       ];
@@ -902,6 +939,7 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
       if (!input) return;
       if (input.dataset.local === 'shortcuts') { write('weharbor-dock-shortcuts', input.checked); renderShortcuts(); return; }
       if (input.dataset.local === 'theme') { write('weharbor-theme', input.value); applyTheme(input.value); return; }
+      if (input.dataset.local === 'quality') { stream?.setMode(input.value); feedback.textContent = '画质已切换为' + stream?.logic.MODES[input.value].label + '。'; return; }
       if (!input.dataset.setting || busy) return;
       const key = input.dataset.setting;
       const payload = key === 'enabled' ? {enabled: input.checked} : {apps: {[key]: input.checked}};
@@ -982,6 +1020,7 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     bumpResolution();
     renderShortcuts();
     renderStatus();
+    if (stream) { stream.subscribe(renderStream); renderStream(stream.status()); }
     refresh().catch(() => {});
     probeMagpie();
     setInterval(() => { if (!document.hidden) { probeMagpie(); if (panel.hidden) refresh(); } }, 30000);

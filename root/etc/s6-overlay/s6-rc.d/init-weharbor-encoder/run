@@ -1,0 +1,8 @@
+#!/usr/bin/with-contenv bash
+# Pick Selkies' default video encoder before svc-selkies starts: a GPU encoder
+# when the container was given one, software H.264 otherwise, JPEG last.
+# Never blocks startup: the selector exits 0 and Selkies keeps its own default.
+PY=/lsiopy/bin/python
+[ -x "$PY" ] || PY=python3
+"$PY" /scripts/weharbor/encoder-select.py || echo "[weharbor-encoder] selector failed; Selkies keeps its default encoder"
+exit 0

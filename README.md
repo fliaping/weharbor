@@ -132,9 +132,12 @@ BIND_ADDRESS=0.0.0.0，或使用 Tailscale Serve / 支持 WebSocket 的 HTTPS �
 | ENABLE_WINDOW_DEFAULTS | true | 初始窗口布局 |
 | ENABLE_BROWSER_NOTIFICATIONS | true | 浏览器通知 |
 | ENABLE_MAGPIE | true | 启动 Magpie 网页管理端与本地脱敏模型网关 |
+| WEHARBOR_ENCODER | auto | 视频编码：auto 有 GPU 用硬件编码、否则软件 H.264；见 [docs/video.md](docs/video.md) |
 
-GPU 加速可选：宿主机存在 /dev/dri 时运行
-docker compose -f compose.yaml -f compose.gpu.yaml up -d。
+GPU 硬件编码可选（推荐）：AMD / Intel 核显或独显运行
+docker compose -f compose.yaml -f compose.gpu.yaml up -d，NVIDIA 用 compose.nvidia.yaml。
+没有 GPU 时自动使用软件 H.264；画质可在「应用管理 → 画面」选择自动/高清/均衡/流畅，
+详见 [docs/video.md](docs/video.md)。
 SYS_PTRACE 供数据分析读取微信进程内存以获取数据库密钥。
 
 与 wechat-selkies 时期相比，微信自动点击登录与夜间定时重启已移除；

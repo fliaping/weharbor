@@ -64,6 +64,10 @@ class PwaTests(unittest.TestCase):
                 self.assertEqual(html.count('weharbor-apps.js'), 1)
                 self.assertRegex(html, r'<script src="\./weharbor-apps\.js\?v=[0-9a-f]{12}"></script>')
                 self.assertLess(html.index('weharbor-apps.js'), html.index('<div id="app">'))
+                # The JPEG guard must run (not deferred) before the Selkies core module.
+                self.assertEqual(html.count('weharbor-stream.js'), 1)
+                self.assertRegex(html, r'<script src="\./weharbor-stream\.js\?v=[0-9a-f]{12}"></script>')
+                self.assertLess(html.index('weharbor-stream.js'), html.index('weharbor-apps.js'))
                 # First thing in <head>: drop user:pass@ (kept in document.URL) before any fetch.
                 self.assertEqual(html.count('data-weharbor="strip-credentials"'), 1)
                 self.assertIn('new URL(document.URL)', html)
@@ -87,6 +91,10 @@ class PwaTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'Node needed for dock behavior checks')
     def test_dock_shortcuts_and_proximity_logic(self):
         subprocess.run(['node', str(ROOT / 'tests/dock-logic.cjs'), str(ASSETS / 'weharbor-apps.js')], check=True)
+
+    @unittest.skipUnless(shutil.which('node'), 'Node needed for stream guard checks')
+    def test_stream_guard_and_adaptive_quality(self):
+        subprocess.run(['node', str(ROOT / 'tests/stream-logic.cjs'), str(ASSETS / 'weharbor-stream.js')], check=True)
 
     @unittest.skipUnless(shutil.which('node'), 'Node needed for Service Worker behavior checks')
     def test_worker_preserves_auth_errors_and_never_handles_api_or_sse(self):

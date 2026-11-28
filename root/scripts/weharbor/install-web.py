@@ -15,6 +15,7 @@ STRIP_CREDENTIALS = ('<script data-weharbor="strip-credentials">' + '(()=>{try{c
 def install(selkies, assets, nginx):
     revision = hashlib.sha256((assets / 'weharbor-pwa.js').read_bytes()).hexdigest()[:12]
     apps_revision = hashlib.sha256((assets / 'weharbor-apps.js').read_bytes()).hexdigest()[:12]
+    stream_revision = hashlib.sha256((assets / 'weharbor-stream.js').read_bytes()).hexdigest()[:12]
     installed = 0
     for name in ['selkies-dashboard', 'selkies-dashboard-wish', 'web']:
         dashboard = selkies / name
@@ -37,12 +38,15 @@ def install(selkies, assets, nginx):
         html = re.sub(r'<script\b[^>]*src=["\'][^"\']*weharbor-pwa\.js[^"\']*["\'][^>]*>\s*</script>', '', html, flags=re.I)
         html = re.sub(r'<script data-weharbor="strip-credentials">.*?</script>', '', html, flags=re.S)
         html = re.sub(r'<script\b[^>]*src=["\'][^"\']*weharbor-apps\.js[^"\']*["\'][^>]*>\s*</script>', '', html, flags=re.I)
+        html = re.sub(r'<script\b[^>]*src=["\'][^"\']*weharbor-stream\.js[^"\']*["\'][^>]*>\s*</script>', '', html, flags=re.I)
         tags = (f'<title>{TITLE}</title>'
                 '<link rel="manifest" href="./weharbor.webmanifest" crossorigin="use-credentials">'
                 '<meta name="theme-color" content="#101c2d">'
                 f'<meta name="apple-mobile-web-app-title" content="{TITLE}">'
                 '<link rel="apple-touch-icon" href="./pwa-icons/apple-touch-icon.png">'
                 f'<script defer src="./weharbor-pwa.js?v={revision}"></script>'
+                # Not deferred: drops a stale persisted JPEG encoder before the Selkies core reads it.
+                f'<script src="./weharbor-stream.js?v={stream_revision}"></script>'
                 # Not deferred: its capture-phase shortcut hook must register before Selkies' input listeners.
                 f'<script src="./weharbor-apps.js?v={apps_revision}"></script>')
         if re.search(r'</head\s*>', html, re.I):
