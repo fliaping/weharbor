@@ -12,7 +12,7 @@ key acquisition with a real account.
    Connections (Alt+1–5; Option on macOS).
 2. **Log in to WeChat** by scanning the QR code (or pressing 登录 for a saved
    account) and confirming on the phone.
-3. **Get the database key in Analysis** (Alt+2). A verified WeFlow key for the
+3. **Get the database key in Analysis** (Alt+2). A previously verified key for the
    account is reused without attaching to WeChat. Otherwise start key capture
    on the Linux source card, then log out of WeChat and back in within 120
    seconds. The key is validated by decrypting before it is saved under

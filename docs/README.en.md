@@ -12,13 +12,18 @@ linux/amd64 only. Source: [fliaping/weharbor](https://github.com/fliaping/weharb
 
 Requirements: Docker Engine with Compose v2 / Buildx, Python 3.10+, amd64 host.
 
+By default Compose pulls the published image `ghcr.io/fliaping/weharbor:latest`; no local build needed:
+
 ~~~bash
 git clone https://github.com/fliaping/weharbor.git
 cd weharbor
 ./scripts/init.sh
-./scripts/build.sh
-docker compose up -d
+docker compose pull && docker compose up -d
 ~~~
+
+Tags: `latest` (newest release), `0.1.0` (pinned), `edge` (main), `sha-<commit>`.
+To build locally instead, run `./scripts/build.sh` and set
+`WEHARBOR_IMAGE=weharbor:0.1.0` in `.env`.
 
 The pinned WeChat deb (component-assets Release) and other components are
 downloaded and SHA256-verified. WECHAT_DOWNLOAD_URL can override the address.
@@ -31,9 +36,8 @@ WeChat receives focus and only its main window is maximized once after login.
 PWA installation is supported over trusted HTTPS (see [pwa.md](pwa.md)).
 All state persists in ./data mounted at /config.
 
-Compared with earlier WeHarbor releases, WeChat auto-login clicking, nightly
-restarts and the Alpha desktop app were removed, and no Chinese IME is
-preinstalled. Existing profiles are migrated automatically (see [operations](operations.md)).
+Compared with wechat-selkies, WeChat auto-login clicking and nightly restarts
+were removed, and no Chinese IME is preinstalled. Existing profiles are migrated automatically (see [operations](operations.md)).
 
 [First-run guide](first-run.en.md) · [Workspace and MCP](workspace.md) · [Operations](operations.md) ·
 [Third-party notices](../THIRD_PARTY_NOTICES.md)

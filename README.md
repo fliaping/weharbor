@@ -28,24 +28,25 @@ One browser workspace for official Linux WeChat, chat analytics, Magpie gateway,
 - **统一工作区**：微信 Selkies 画面为主窗格；分析、助手、Magpie、连接可并排或专注全屏。
 - **设计系统**：浅色/深色、中文优先字体栈、状态芯片、命令面板（Ctrl/⌘+K）、Alt+1–5 快捷键（微信 / 分析 / 助手 / Magpie / 连接）。
 - **官方微信**：窗口切换、浏览器通知、MCP 与只读数据接口。
-- **分析与助手**：数据库密钥获取或 WeFlow 密钥复用、数据库/WAL/图片解密；DeepSeek 助手经 Magpie 本地网关读取分析数据。
+- **分析与助手**：数据库密钥获取与复用、数据库/WAL/图片解密；DeepSeek 助手经 Magpie 本地网关读取分析数据。
 - **PWA**：可安装为独立窗口；手机底部标签栏适配。
 
 ## 三步启动 / Quick start
 
-需要 Linux amd64、Docker Engine 与 Compose v2：
+需要 Linux amd64、Docker Engine 与 Compose v2。默认直接拉取发布镜像 `ghcr.io/fliaping/weharbor:latest`，无需本地构建：
 
 ```bash
 git clone https://github.com/fliaping/weharbor.git && cd weharbor
-./scripts/init.sh && ./scripts/build.sh
-docker compose up -d
+./scripts/init.sh
+docker compose pull && docker compose up -d
 ```
 
 打开 `https://localhost:3001`，使用 `.env` 中的 `CUSTOM_USER` / `PASSWORD` 登录。
 首次 HTTPS 为自签名证书。默认只绑定本机；外网访问可在「连接」页（Alt+5）或用环境变量启用内置的
 **Tailscale / Cloudflare Tunnel / frp**，见 [远程访问](docs/remote-access.md)。
 
-预构建镜像：`ghcr.io/fliaping/weharbor:edge`（main）或功能标签如 `magpie-gateway`。
+镜像标签：`latest`（最新正式版）、`0.1.0`（固定版本）、`edge`（跟随 main）、`sha-<提交>`。
+更新：`docker compose pull && docker compose up -d`。
 
 ## 安全与隐私 / Security
 
@@ -79,13 +80,15 @@ flowchart LR
 
 ## 本地构建与启动
 
-需要 Linux amd64 主机、Docker Engine、Compose v2 / Buildx 和 Python 3.10+：
+一般用户直接用上面的发布镜像即可。需要自己构建时，要求 Linux amd64 主机、
+Docker Engine、Compose v2 / Buildx 和 Python 3.10+：
 
 ~~~bash
 git clone https://github.com/fliaping/weharbor.git
 cd weharbor
 ./scripts/init.sh
 ./scripts/build.sh
+# 使用本地构建的镜像：在 .env 中设置 WEHARBOR_IMAGE=weharbor:0.1.0
 docker compose up -d
 ~~~
 
@@ -97,15 +100,15 @@ WeChatLinux_4.1.13.23_amd64.deb 放到 downloads/wechat.deb。
 宿主用户 UID/GID；已有 .env 不会被覆盖。不要把 .env 提交到 Git。
 
 默认只绑定本机地址。需要从其他机器访问时，在 .env 设置
-BIND_ADDRESS=0.0.0.0，或使用 Tailscale Serve / 支持 WebSocket 的 HTTPS 反向代理
-转发 3001 端口。不建议直接暴露到公网。
+BIND_ADDRESS=0.0.0.0，或启用内置的 Tailscale / Cloudflare Tunnel / frp（见 [远程访问](docs/remote-access.md)），
+也可用支持 WebSocket 的 HTTPS 反向代理转发 3001 端口。不建议直接暴露到公网。
 
 ## 首次设置
 
 按 [完整教程](docs/first-run.md) 操作：
 
 1. 扫码登录微信，等待本地账号与聊天数据库生成。
-2. 打开“分析”（Alt+2）获取数据库密钥：已有校验过的 WeFlow 密钥会直接复用；
+2. 打开“分析”（Alt+2）获取数据库密钥：已有校验过的密钥会直接复用；
    否则在 Linux 数据源卡片开始获取，并在 120 秒内退出、重新登录微信。
 3. 打开“Magpie”（Alt+4）添加上游模型提供方。
 4. 打开“助手”（Alt+3）提问；助手通过本地 MCP 读取分析数据，发送消息需你确认。
@@ -120,7 +123,7 @@ BIND_ADDRESS=0.0.0.0，或使用 Tailscale Serve / 支持 WebSocket 的 HTTPS �
 
 | 配置 | 默认值 | 用途 |
 | --- | --- | --- |
-| WEHARBOR_IMAGE | weharbor:0.1.0 | 镜像地址与版本 |
+| WEHARBOR_IMAGE | ghcr.io/fliaping/weharbor:latest | 镜像地址与版本（本地构建为 weharbor:0.1.0） |
 | DATA_DIR | ./data | 持久化数据目录 |
 | CUSTOM_USER / PASSWORD | 自动生成 | 浏览器桌面登录（nginx Basic Auth） |
 | BIND_ADDRESS | 127.0.0.1 | 桌面端口绑定地址 |

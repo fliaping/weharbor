@@ -35,8 +35,8 @@ docker compose start
 
 如果修改了 DATA_DIR，请使用实际路径备份。备份包含账号数据与凭据，需要妥善保管。
 
-预构建镜像已发布。edge 跟随 main，固定部署可使用经过测试的提交标签
-（例如 ghcr.io/fliaping/weharbor:sha-06cb008）或镜像 digest。更新：
+预构建镜像已发布：compose.yaml 默认使用 ghcr.io/fliaping/weharbor:latest（最新正式版）。
+固定部署可使用版本标签（如 :0.1.0）、提交标签 sha-<提交> 或镜像 digest；edge 跟随 main。更新：
 
 ~~~bash
 # 先将 .env 中的 WEHARBOR_IMAGE 设置为目标版本。
@@ -187,8 +187,7 @@ fork 的发布地址自动跟随 github.repository，不绑定某个个人账号
 构建能成功并不等于已经确认所有二进制组件的再分发授权。
 
 源码仓库：[fliaping/weharbor](https://github.com/fliaping/weharbor)。
-预构建镜像 ghcr.io/fliaping/weharbor:edge 支持匿名拉取；首次通过
-完整构建、空数据目录启动与重启测试的提交标签为 sha-06cb008。
+预构建镜像 ghcr.io/fliaping/weharbor（latest / 版本号 / edge / sha-<提交>）支持匿名拉取。
 
 ## 本机（无 systemd）运行提示
 

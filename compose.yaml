@@ -1,7 +1,7 @@
 name: weharbor
 services:
   weharbor:
-    image: ${WEHARBOR_IMAGE:-weharbor:0.1.0}
+    image: ${WEHARBOR_IMAGE:-ghcr.io/fliaping/weharbor:latest}
     platform: linux/amd64
     restart: unless-stopped
     shm_size: ${SHM_SIZE:-1gb}
