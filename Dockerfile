@@ -48,6 +48,7 @@ LABEL org.opencontainers.image.title="WeHarbor" \
 
 # Desktop integration packages that wechat-selkies used to provide.
 RUN test "${TARGETARCH:-amd64}" = amd64 \
+    && mkdir -p /tmp && chmod 1777 /tmp \
     && sed -i -e '/^deb-src /d' \
         -e 's#http://security.debian.org/debian-security/*#http://deb.debian.org/debian-security#' \
         /etc/apt/sources.list \
@@ -58,6 +59,7 @@ RUN test "${TARGETARCH:-amd64}" = amd64 \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         dbus-x11 inotify-tools stalonetray \
+        vainfo \
         python3-dbus python3-xlib python3-gi gir1.2-atspi-2.0 at-spi2-core \
         python3-venv python3-dev build-essential gdb sudo \
         tesseract-ocr tesseract-ocr-chi-sim \
@@ -97,6 +99,7 @@ RUN test -f /defaults/default.conf \
     && chmod 0755 \
         /etc/s6-overlay/s6-rc.d/svc-app-switcher/run \
         /etc/s6-overlay/s6-rc.d/init-weharbor-profile/run \
+        /etc/s6-overlay/s6-rc.d/init-weharbor-encoder/run \
         /scripts/app-switcher/app-switcher.py \
         /scripts/notifications/*.sh /scripts/notifications/*.py \
         /scripts/wechat/*.sh /scripts/weharbor/* \
@@ -119,6 +122,8 @@ ENV TITLE="WeHarbor｜微港" \
     APP_SWITCHER_MODE="web" \
     ENABLE_WINDOW_DEFAULTS="true" \
     ENABLE_BROWSER_NOTIFICATIONS="true" \
-    ENABLE_MAGPIE="true"
+    ENABLE_MAGPIE="true" \
+    WEHARBOR_ENCODER="auto" \
+    SELKIES_ENCODER=""
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
     CMD /usr/local/bin/weharbor-health

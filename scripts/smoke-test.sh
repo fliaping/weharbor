@@ -38,6 +38,10 @@ if [[ "$ready" != true ]]; then
     docker logs --tail 120 "$container" >&2
     exit 1
 fi
+# No GPU in CI: the encoder selector must pick software H.264 with JPEG last.
+encoder_status="$(docker exec "$container" cat /run/weharbor/encoder.json)"
+python3 -c 'import json,sys; s=json.loads(sys.argv[1]); assert s["selected"]=="h264enc" and s["allowed"].endswith(",jpeg"), s' "$encoder_status"
+docker exec "$container" sh -c 'tr "\0" "\n" < /proc/$(pgrep -f "bin/selkies --addr" | head -n 1)/environ' | grep -q '^SELKIES_ENCODER=h264enc,'
 export SMOKE_URL="http://$(docker port "$container" 3000/tcp | head -n 1)"
 python3 - <<'PY'
 import base64, html, http.cookiejar, json, os, re, struct, time, urllib.error, urllib.parse, urllib.request
@@ -201,7 +205,12 @@ with urllib.request.urlopen(urllib.request.Request(url + 'weharbor-apps.js', hea
     for marker in [b'weharbor-apps-button', b'weharbor-shell', b'matchShortcut', b'prefers-reduced-motion', b'weharbor-dock-shortcuts', b'weharbor-palette']:
         assert marker in dock, marker
 with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=5) as response:
-    assert re.search(rb'<script src="\./weharbor-apps\.js\?v=[0-9a-f]{12}"></script>', response.read())
+    index = response.read()
+    assert re.search(rb'<script src="\./weharbor-apps\.js\?v=[0-9a-f]{12}"></script>', index)
+    # The JPEG guard runs before the Selkies core reads the persisted encoder.
+    assert re.search(rb'<script src="\./weharbor-stream\.js\?v=[0-9a-f]{12}"></script>', index)
+with urllib.request.urlopen(urllib.request.Request(url + 'weharbor-stream.js', headers=headers), timeout=5) as response:
+    assert b'encoderPolicy' in response.read()
 print('Browser authentication, notifications and PWA resources passed')
 with urllib.request.urlopen(urllib.request.Request(url + 'notifications/apps', headers=headers), timeout=5) as response:
     apps = json.load(response)

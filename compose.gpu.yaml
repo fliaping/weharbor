@@ -1,3 +1,7 @@
+# AMD / Intel GPU (VA-API) hardware video encoding.
+# docker compose -f compose.yaml -f compose.gpu.yaml up -d
+# 宿主机需有 /dev/dri/renderD*（AMD Ryzen 核显 / Radeon、Intel 核显均可）。
+# 启动日志里的 [weharbor-encoder] 行会显示检测到的 GPU、VA-API 驱动和最终选用的编码器。
 services:
   weharbor:
     devices:
