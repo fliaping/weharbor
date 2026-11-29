@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "project_version": "0.1.0",
+  "project_version": "0.1.1",
   "platform": "linux/amd64",
   "base_image": "ghcr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:5b3f10459933740554081efbca9c8d5e006faf5116b54ab40b7bfad7c8111849",
   "wechat": {
@@ -11,10 +11,10 @@
     "sha256": "b7d0f8d53e9f648bc2c77a6096a04100d008f2d9f0d3988a2a4859b5992aca0a"
   },
   "analysis": {
-    "version": "9ee94c9e2f3d4819e41e12d0c3003bb42358cb97",
+    "version": "2ffd8bd3558a11bab4dd54acfa4c2f1cca6d7f8e",
     "filename": "analysis.tar.gz",
-    "url": "https://codeload.github.com/fliaping/WeChatDataAnalysis/tar.gz/9ee94c9e2f3d4819e41e12d0c3003bb42358cb97",
-    "sha256": "e01fab41e0101e3d461f11a961e8b6c925b3d3ca2ba406559c19c081cbdf150e"
+    "url": "https://codeload.github.com/fliaping/WeChatDataAnalysis/tar.gz/2ffd8bd3558a11bab4dd54acfa4c2f1cca6d7f8e",
+    "sha256": "aba55333b38ab9098996a6e4f3500f423780bde08c86931b58bd9feccaaaf9d4"
   },
   "node": {
     "version": "24.16.0",

@@ -407,7 +407,7 @@ class OperationApiTests(unittest.TestCase):
 
     def test_mcp_advertises_real_operations_and_accepts_boolean_without_integer_confusion(self):
         tools = asyncio.run(self.server.rpc({'id': 1, 'method': 'tools/list'}))['result']['tools']
-        self.assertEqual(len(tools), 35)
+        self.assertEqual(len(tools), 38)  # includes the three message-watch tools
         by_name = {t['name']: t for t in tools}
         self.assertFalse(by_name['wechat_chat_set_mute']['annotations']['readOnlyHint'])
         self.assertTrue(by_name['wechat_contact_lookup']['annotations']['readOnlyHint'])

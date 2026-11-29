@@ -132,8 +132,18 @@ class NotificationRelay:
             and isinstance(payload[field], (str, bool, int, float))
         }
         status["lastSeen"] = int(time.time())
+        previous = self.browser_status.get(client_id) or {}
         self.browser_status[client_id] = status
-        LOGGER.info(
+        # Routine per-notification stages arrive three times per message; keep
+        # them at DEBUG so the log records only failures and permission changes.
+        stage = str(status.get("stage") or "")
+        notable = (
+            "error" in stage
+            or status.get("error")
+            or stage == "permission-result"
+            or previous.get("permission") != status.get("permission")
+        )
+        (LOGGER.info if notable else LOGGER.debug)(
             "browser client=%r stage=%r permission=%r secure=%r error=%r",
             client_id,
             status.get("stage"),

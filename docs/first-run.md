@@ -1,6 +1,6 @@
 # 首次使用：从登录微信到让助手读聊天
 
-本页适用于 WeHarbor 0.1.0：WeChat 4.1.13.23、Selkies 2.0，数据分析为
+本页适用于 WeHarbor 0.1.1：WeChat 4.1.13.23、Selkies 2.0，数据分析为
 `fliaping/WeChatDataAnalysis`（版本见 versions.lock.json）。分析页的具体按钮文字以实际界面为准。
 首次启动与容器重启测试不能替代真实账号的密钥获取验证。
 先按 [README](../README.md#本地构建与启动) 完成构建和启动，再从这里继续。

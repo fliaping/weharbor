@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-image="${1:-weharbor:0.1.0}"
+image="${1:-weharbor:0.1.1}"
 test_parent="${WEHARBOR_TEST_ROOT:-/tmp}"
 mkdir -p "$test_parent"
 test_directory="$(mktemp -d "$test_parent/weharbor-smoke.XXXXXX")"

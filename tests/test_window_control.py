@@ -2,7 +2,7 @@ import importlib.util
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
@@ -54,8 +54,28 @@ class WindowControlTests(unittest.TestCase):
 
     def test_no_window_changes_nothing(self):
         desktop = self.desktop({'wechat': []})
+        desktop.processes = Mock(return_value={})
+        desktop.restore_from_tray = Mock()
         self.assertIsNone(desktop.activate('wechat'))
         desktop.send.assert_not_called()
+        desktop.restore_from_tray.assert_not_called()
+
+    def test_running_app_hidden_in_tray_is_restored_from_its_icon(self):
+        desktop = self.desktop({'wechat': []})
+        desktop.processes = Mock(return_value={101: ('1', True)})
+        desktop.snapshot.side_effect = [{'wechat': []}, {'wechat': []},
+                                        {'wechat': [{'id': 31, 'active': True, 'minimized': False}]}]
+        desktop.restore_from_tray = Mock(return_value=True)
+        with patch.object(control.time, 'sleep'):
+            self.assertEqual(desktop.activate('wechat'), 31)
+        desktop.restore_from_tray.assert_called_once()
+        self.assertEqual(desktop.remembered['wechat'], 31)
+
+    def test_missing_tray_icon_reports_no_window(self):
+        desktop = self.desktop({'wechat': []})
+        desktop.processes = Mock(return_value={101: ('1', True)})
+        desktop.restore_from_tray = Mock(return_value=False)
+        self.assertIsNone(desktop.activate('wechat'))
 
     def test_snapshot_requires_owned_vendor_pid_and_excludes_desktop_surfaces(self):
         connection = Mock()

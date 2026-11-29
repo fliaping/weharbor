@@ -45,7 +45,7 @@ docker compose pull && docker compose up -d
 首次 HTTPS 为自签名证书。默认只绑定本机；外网访问可在「连接」页（Alt+5）或用环境变量启用内置的
 **Tailscale / Cloudflare Tunnel / frp**，见 [远程访问](docs/remote-access.md)。
 
-镜像标签：`latest`（最新正式版）、`0.1.0`（固定版本）、`edge`（跟随 main）、`sha-<提交>`。
+镜像标签：`latest`（最新正式版）、`0.1.1`（固定版本）、`edge`（跟随 main）、`sha-<提交>`。
 更新：`docker compose pull && docker compose up -d`。
 
 ## 安全与隐私 / Security
@@ -74,7 +74,7 @@ flowchart LR
 
 ## 当前状态
 
-源码版本 0.1.0，仓库 [fliaping/weharbor](https://github.com/fliaping/weharbor)。
+源码版本 0.1.1，仓库 [fliaping/weharbor](https://github.com/fliaping/weharbor)。
 组合：WeChat 4.1.13.23、WeChatDataAnalysis（fork）、DeepSeek Harness、Magpie、Selkies 2.0.0（`ghcr.io/linuxserver/baseimage-selkies:debiantrixie`，按 digest 锁定）。仅 `linux/amd64`。
 
 
@@ -88,7 +88,7 @@ git clone https://github.com/fliaping/weharbor.git
 cd weharbor
 ./scripts/init.sh
 ./scripts/build.sh
-# 使用本地构建的镜像：在 .env 中设置 WEHARBOR_IMAGE=weharbor:0.1.0
+# 使用本地构建的镜像：在 .env 中设置 WEHARBOR_IMAGE=weharbor:0.1.1
 docker compose up -d
 ~~~
 
@@ -123,7 +123,7 @@ BIND_ADDRESS=0.0.0.0，或启用内置的 Tailscale / Cloudflare Tunnel / frp（
 
 | 配置 | 默认值 | 用途 |
 | --- | --- | --- |
-| WEHARBOR_IMAGE | ghcr.io/fliaping/weharbor:latest | 镜像地址与版本（本地构建为 weharbor:0.1.0） |
+| WEHARBOR_IMAGE | ghcr.io/fliaping/weharbor:latest | 镜像地址与版本（本地构建为 weharbor:0.1.1） |
 | DATA_DIR | ./data | 持久化数据目录 |
 | CUSTOM_USER / PASSWORD | 自动生成 | 浏览器桌面登录（nginx Basic Auth） |
 | BIND_ADDRESS | 127.0.0.1 | 桌面端口绑定地址 |
@@ -151,7 +151,7 @@ SYS_PTRACE 供数据分析读取微信进程内存以获取数据库密钥。
 ~~~bash
 python3 scripts/check.py
 ./scripts/build.sh
-./scripts/smoke-test.sh weharbor:0.1.0
+./scripts/smoke-test.sh weharbor:0.1.1
 ~~~
 
 版本、安装包 SHA256 与基础镜像 digest 集中在 versions.lock.json。

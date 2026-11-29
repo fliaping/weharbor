@@ -1,8 +1,11 @@
 #!/bin/bash
 
-# Keep the real XEmbed tray implementation, but style it as a small floating
-# utility window so the app switcher can position both windows as one group.
+# Keep the real XEmbed tray implementation so WeChat can minimize to it, but never
+# let it reserve screen space: with the default "auto" strut, the maximized WeChat
+# window stopped 40px short and left a dark column beside the web shell's rail.
+# It sits below application windows; the web dock restores WeChat from its icon.
 exec /usr/bin/stalonetray \
+    --window-strut none \
     --background "#171a20" \
     --decorations none \
     --geometry 1x1+0+0 \
@@ -13,6 +16,6 @@ exec /usr/bin/stalonetray \
     --slot-size 40 \
     --skip-taskbar \
     --sticky \
-    --window-layer top \
+    --window-layer bottom \
     --window-type utility \
     "$@"

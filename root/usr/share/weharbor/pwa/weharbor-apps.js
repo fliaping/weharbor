@@ -11,6 +11,41 @@
     }
   } catch {}
 
+  // Selkies holds a screen wake lock while streaming, so an open tab kept the device
+  // from sleeping. WeHarbor makes that opt-in per browser (default: allow sleep).
+  // This script runs in <head> before Selkies' module bundle, so the wrapper is in
+  // place before Selkies first asks for a lock.
+  const KEEP_AWAKE_KEY = 'weharbor-keep-awake';
+  const keepAwake = () => { try { return JSON.parse(localStorage.getItem(KEEP_AWAKE_KEY)) === true; } catch { return false; } };
+  const wakeLocks = (() => {
+    const api = globalThis.navigator?.wakeLock;
+    if (!api || typeof api.request !== 'function') return null;
+    const original = api.request.bind(api);
+    let held = null;
+    const acquire = async () => {
+      if (held && !held.released) return held;
+      const lock = await original('screen');
+      held = lock;
+      lock.addEventListener?.('release', () => { if (held === lock) held = null; });
+      return lock;
+    };
+    try {
+      api.request = () => keepAwake() ? acquire()
+        : Promise.reject(new DOMException('WeHarbor keeps the screen free to sleep; enable it in 应用管理.', 'NotAllowedError'));
+    } catch { return null; }
+    const sync = () => {
+      if (keepAwake()) {
+        if (document.visibilityState === 'visible') acquire().catch(() => {});
+      } else if (held) {
+        const lock = held; held = null;
+        lock.release().catch(() => {});
+      }
+    };
+    // Browsers drop wake locks whenever the tab is hidden; re-take it on return.
+    document.addEventListener('visibilitychange', sync);
+    return {sync};
+  })();
+
   const VIEW_ORDER = ['desktop', 'analysis', 'assistant', 'magpie', 'connections'];
   const VIEW_META = {
     desktop: {label: '微信', hint: '官方桌面', icon: 'chat', path: null},
@@ -139,7 +174,7 @@
   --wh-bg:#f3f5f8; --wh-surface:#ffffff; --wh-surface-2:#f1f4f8; --wh-hover:#e9eef4; --wh-ink:#0f1a2a; --wh-muted:#5d6b7c; --wh-faint:#8a96a5;
   --wh-line:#dde3ea; --wh-line-strong:#c9d2dd; --wh-accent:#0a7ea4; --wh-accent-ink:#ffffff; --wh-accent-soft:#e1f2f8; --wh-ok:#16a34a; --wh-warn:#d97706;
   --wh-danger:#dc2626; --wh-tip-bg:#0f1a2a; --wh-tip-ink:#f4f7fb; --wh-scrim:#0f1a2a59; --wh-stage:#0d1422;
-  --wh-rail:56px; --wh-top:48px; --wh-side:0px; --wh-bottom:0px; --wh-radius:12px;
+  --wh-rail:56px; --wh-rail-w:56px; --wh-top:48px; --wh-side:0px; --wh-bottom:0px; --wh-radius:12px;
   --wh-shadow:0 1px 2px #0f1a2a14,0 12px 32px -6px #0f1a2a2e; --wh-shadow-lg:0 2px 6px #0f1a2a14,0 24px 64px -12px #0f1a2a4d;
   --wh-font:system-ui,-apple-system,"Segoe UI","PingFang SC","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
   --wh-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; --wh-ease:cubic-bezier(.2,.8,.2,1); color-scheme:light;
@@ -153,7 +188,7 @@ html[data-weharbor-theme=dark]{
 html[data-weharbor-theme=dark]{--wh-accent-soft:#12303f}
 html.weharbor-unified, html.weharbor-unified body{height:100%;margin:0;overflow:hidden;background:var(--wh-bg);font-family:var(--wh-font);color:var(--wh-ink)}
 html.weharbor-unified #app{
-  position:fixed!important;left:var(--wh-rail)!important;top:var(--wh-top)!important;right:var(--wh-side)!important;bottom:var(--wh-bottom)!important;
+  position:fixed!important;left:0!important;top:var(--wh-top)!important;right:calc(var(--wh-side) + var(--wh-rail))!important;bottom:var(--wh-bottom)!important;
   width:auto!important;height:auto!important;overflow:hidden;z-index:1;background:var(--wh-stage);
   display:flex!important;align-items:stretch;justify-content:stretch;border-radius:0;
 }
@@ -171,12 +206,14 @@ html.weharbor-unified #browser-notification-permission,
 html.weharbor-unified #playButton,
 html.weharbor-unified .notification-container,
 html.weharbor-unified #status-display{display:none!important}
-html.weharbor-unified #root,
-html.weharbor-unified #dashboard-root,
 html.weharbor-unified #touch-gamepad-host{
-  position:fixed!important;left:var(--wh-rail)!important;top:var(--wh-top)!important;right:var(--wh-side)!important;bottom:var(--wh-bottom)!important;
+  position:fixed!important;left:0!important;top:var(--wh-top)!important;right:calc(var(--wh-side) + var(--wh-rail))!important;bottom:var(--wh-bottom)!important;
   width:auto!important;height:auto!important;pointer-events:none!important;z-index:2;opacity:0!important;
 }
+/* Selkies' own dashboard (#dashboard-root: the edge handle and its settings sidebar)
+   is shown natively at the left edge of the WeChat pane; only its sidebar is fitted
+   between the top bar and the bottom so our chrome does not cover it. */
+html.weharbor-unified #dashboard-root .sidebar{top:var(--wh-top)!important;bottom:var(--wh-bottom)!important;height:auto!important;max-height:none!important}
 html.weharbor-unified.weharbor-focus #app,
 html.weharbor-unified.weharbor-focus #root,
 html.weharbor-unified.weharbor-focus #dashboard-root,
@@ -197,25 +234,39 @@ html.weharbor-unified.weharbor-resizing{cursor:col-resize}
 #weharbor-shell .wh-icon-btn:hover{background:var(--wh-hover);color:var(--wh-ink)}
 
 /* Rail */
-#weharbor-rail{position:absolute;left:0;top:0;bottom:var(--wh-bottom);width:var(--wh-rail);display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 10px;background:var(--wh-surface);border-right:1px solid var(--wh-line);z-index:5}
+#weharbor-rail{position:absolute;right:0;top:0;bottom:var(--wh-bottom);width:var(--wh-rail-w);display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 10px;background:var(--wh-surface);border-left:1px solid var(--wh-line);z-index:5;
+  transition:transform .2s var(--wh-ease),box-shadow .2s var(--wh-ease)}
+/* Auto-hide: the rail takes no room and slides in from the right edge on demand. */
+html.weharbor-rail-auto #weharbor-rail{transform:translateX(100%);visibility:hidden;transition:transform .2s var(--wh-ease),visibility 0s .2s}
+html.weharbor-rail-auto.weharbor-rail-shown #weharbor-rail{transform:none;visibility:visible;box-shadow:var(--wh-shadow-lg);transition:transform .2s var(--wh-ease)}
+#weharbor-rail-edge{display:none;position:absolute;right:0;top:var(--wh-top);bottom:var(--wh-bottom);width:14px;z-index:4}
+@media (pointer:coarse){html.weharbor-rail-auto:not(.weharbor-rail-shown) #weharbor-rail-edge{display:block}}
 #weharbor-rail .wh-brand{width:34px;height:34px;margin:1px 0 9px;border-radius:10px;background:linear-gradient(145deg,#0a7ea4,#14b8a6);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;box-shadow:inset 0 1px 0 #ffffff40,0 2px 6px #0a7ea440}
 #weharbor-rail .wh-nav{display:flex;flex-direction:column;gap:4px;width:100%;align-items:center;flex:1}
 #weharbor-rail .wh-sep{width:24px;height:1px;background:var(--wh-line);margin:6px 0}
+/* WeChat windows, listed under the 微信 rail button when there is more than one. */
+#weharbor-rail .wh-rail-windows{display:flex;flex-direction:column;align-items:center;gap:2px;width:44px;margin:-2px 0 2px;padding:3px 0;border-radius:10px;background:var(--wh-surface-2)}
+#weharbor-rail .wh-rail-windows[hidden]{display:none}
+#weharbor-rail button.wh-win{position:relative;width:36px;height:26px;display:grid;place-items:center;border-radius:7px;font:600 11px/1 var(--wh-font);color:var(--wh-muted);white-space:nowrap;overflow:visible}
+#weharbor-rail button.wh-win .wh-win-label{max-width:32px;overflow:hidden;line-height:16px;text-overflow:clip}
+#weharbor-rail button.wh-win:hover{background:var(--wh-hover);color:var(--wh-ink)}
+#weharbor-rail button.wh-win[aria-current=true]{color:var(--wh-accent);background:var(--wh-accent-soft)}
+#weharbor-rail button.wh-win[data-minimized]{opacity:.55}
 #weharbor-rail .wh-rail-foot{display:flex;flex-direction:column;gap:2px;align-items:center}
 #weharbor-rail button.wh-nav-btn{width:40px;height:40px;display:grid;place-items:center;position:relative;color:var(--wh-muted);border-radius:10px}
 #weharbor-rail button.wh-nav-btn:hover{background:var(--wh-hover);color:var(--wh-ink)}
 #weharbor-rail button.wh-nav-btn[aria-pressed=true]{color:var(--wh-ink);background:var(--wh-surface-2)}
 #weharbor-rail button.wh-nav-btn[aria-current=true]{color:var(--wh-accent);background:var(--wh-accent-soft)}
-#weharbor-rail .wh-ind{position:absolute;left:-8px;top:50%;width:3px;height:0;border-radius:0 3px 3px 0;background:var(--wh-accent);transform:translateY(-50%);transition:height .2s var(--wh-ease)}
+#weharbor-rail .wh-ind{position:absolute;right:-8px;top:50%;width:3px;height:0;border-radius:3px 0 0 3px;background:var(--wh-accent);transform:translateY(-50%);transition:height .2s var(--wh-ease)}
 #weharbor-rail [aria-pressed=true] .wh-ind{height:8px;background:var(--wh-faint)}
 #weharbor-rail [aria-current=true] .wh-ind{height:20px;background:var(--wh-accent)}
-#weharbor-rail [data-tip]::after{content:attr(data-tip);position:absolute;left:calc(100% + 12px);top:50%;transform:translate(-4px,-50%);opacity:0;pointer-events:none;white-space:pre;
+#weharbor-rail [data-tip]::after{content:attr(data-tip);position:absolute;right:calc(100% + 12px);top:50%;transform:translate(4px,-50%);opacity:0;pointer-events:none;white-space:pre;
   padding:6px 9px;border-radius:7px;background:var(--wh-tip-bg);color:var(--wh-tip-ink);font:500 12px/1.3 var(--wh-font);box-shadow:var(--wh-shadow);
   transition:opacity .12s var(--wh-ease),transform .12s var(--wh-ease);z-index:10}
 #weharbor-rail [data-tip]:hover::after,#weharbor-rail [data-tip]:focus-visible::after{opacity:1;transform:translate(0,-50%);transition-delay:.35s}
 
 /* Top bar */
-#weharbor-top{position:absolute;left:var(--wh-rail);right:0;top:0;height:var(--wh-top);display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;background:var(--wh-surface);border-bottom:1px solid var(--wh-line);z-index:3;min-width:0}
+#weharbor-top{position:absolute;left:0;right:var(--wh-rail);top:0;height:var(--wh-top);display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;background:var(--wh-surface);border-bottom:1px solid var(--wh-line);z-index:3;min-width:0}
 #weharbor-top .wh-title{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 #weharbor-top .wh-title strong{font-weight:650;font-size:14px;letter-spacing:-.01em}
 #weharbor-top .wh-title-cn{font-weight:500;color:var(--wh-muted);margin-left:2px}
@@ -243,7 +294,7 @@ html[data-weharbor-theme=dark] #weharbor-shell .wh-seg button[aria-pressed=true]
 #weharbor-top .wh-mobile-only{display:none}
 
 /* Side panel */
-#weharbor-side{position:absolute;top:var(--wh-top);right:0;bottom:var(--wh-bottom);width:var(--wh-side);background:var(--wh-surface);border-left:1px solid var(--wh-line);display:flex;flex-direction:column;z-index:4;min-width:0}
+#weharbor-side{position:absolute;top:var(--wh-top);right:var(--wh-rail);bottom:var(--wh-bottom);width:var(--wh-side);background:var(--wh-surface);border-left:1px solid var(--wh-line);display:flex;flex-direction:column;z-index:4;min-width:0}
 #weharbor-side[hidden],#weharbor-resizer[hidden],#weharbor-bottom[hidden],#weharbor-apps[hidden],#weharbor-palette[hidden],#weharbor-shell [hidden]{display:none!important}
 #weharbor-side .wh-side-head{display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;height:44px;flex:none;border-bottom:1px solid var(--wh-line)}
 #weharbor-side .wh-side-ico{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;background:var(--wh-accent-soft);color:var(--wh-accent);flex:none}
@@ -278,7 +329,7 @@ html[data-weharbor-theme=dark] #weharbor-shell .wh-seg button[aria-pressed=true]
 
 /* App manager popover */
 #weharbor-apps{position:absolute;z-index:2147483001;width:min(348px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:6px 16px 16px;border:1px solid var(--wh-line);
-  border-radius:14px;background:var(--wh-surface);box-shadow:var(--wh-shadow-lg);left:calc(var(--wh-rail) + 10px);bottom:12px;animation:wh-pop-in .16s var(--wh-ease);transform-origin:bottom left}
+  border-radius:14px;background:var(--wh-surface);box-shadow:var(--wh-shadow-lg);right:calc(var(--wh-rail-w) + 10px);bottom:12px;animation:wh-pop-in .16s var(--wh-ease);transform-origin:bottom right}
 #weharbor-apps header{display:flex;align-items:center;justify-content:space-between;height:44px;margin:0 -6px 2px 0}
 #weharbor-apps h2{margin:0;font-size:14px;font-weight:650}
 #weharbor-apps .wh-sec{margin:14px 0 6px;color:var(--wh-faint);font-size:11px;font-weight:600;letter-spacing:.06em}
@@ -291,17 +342,6 @@ html[data-weharbor-theme=dark] #weharbor-shell .wh-seg button[aria-pressed=true]
 #weharbor-apps .app-name{font-weight:600;flex:1}
 #weharbor-apps .app-status{display:inline-flex;align-items:center;gap:6px;color:var(--wh-muted);font-size:12px}
 #weharbor-apps [data-action=restart][data-state=busy] .wh-svg{animation:wh-spin 1s linear infinite}
-#weharbor-apps details{border-top:1px solid var(--wh-line);font-size:12px;color:var(--wh-muted)}
-#weharbor-apps summary{cursor:pointer;padding:7px 12px;list-style:none;display:flex;align-items:center;gap:6px;user-select:none}
-#weharbor-apps summary::-webkit-details-marker{display:none}
-#weharbor-apps summary::before{content:"";width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
-#weharbor-apps details[open] summary::before{transform:rotate(45deg)}
-#weharbor-apps summary:hover{color:var(--wh-ink)}
-#weharbor-apps .app-windows{display:grid;gap:2px;padding:0 6px 8px}
-#weharbor-shell #weharbor-apps .app-windows button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border-radius:6px;color:var(--wh-ink)}
-#weharbor-shell #weharbor-apps .app-windows button:hover{background:var(--wh-hover)}
-#weharbor-shell #weharbor-apps .app-windows button.active{color:var(--wh-accent);font-weight:600}
-#weharbor-apps .app-windows:not(:has(button)){padding:0 12px 8px;color:var(--wh-faint)}
 #weharbor-apps .app-hint{margin:10px 2px 0;color:var(--wh-faint);font-size:12px}
 #weharbor-apps .wh-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;cursor:pointer}
 #weharbor-apps .wh-switch input{appearance:none;flex:none;width:32px;height:18px;margin:0;border-radius:9px;background:var(--wh-line-strong);position:relative;cursor:pointer;transition:background-color .15s}
@@ -395,6 +435,7 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     <button type="button" class="wh-nav-btn" id="weharbor-apps-button" data-action="settings" data-tip="应用管理  ${SHORTCUT_PREFIX}0" aria-label="打开应用管理" aria-controls="weharbor-apps" aria-expanded="false">${icon('settings')}</button>
   </div>
 </aside>
+<div id="weharbor-rail-edge" class="wh-chrome" aria-hidden="true"></div>
 <header id="weharbor-top" class="wh-chrome">
   <div class="wh-title"><strong>WeHarbor <span class="wh-title-cn">微港</span></strong><span class="wh-crumb" data-crumb></span></div>
   <button type="button" class="wh-search" data-action="palette" aria-label="打开命令面板">${icon('search', 15)}<span>搜索应用或命令…</span><kbd>${MOD_KEY}</kbd><kbd>K</kbd></button>
@@ -433,9 +474,8 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
   <div class="app-card">
     <div class="app-row"><button type="button" class="app-switch" data-app="wechat" data-action="switch"><span class="app-ico">${icon('chat', 16)}</span><span class="app-name">微信</span><span class="app-status" data-status="wechat">…</span></button>
       <button type="button" class="wh-icon-btn" data-app="wechat" data-action="restart" title="重启微信" aria-label="重启微信">${icon('refresh', 16)}</button></div>
-    <details data-windows="wechat"><summary>微信窗口</summary><div class="app-windows"></div></details>
   </div>
-  <p class="app-hint">点击切换到微信；再次点击可轮换微信窗口。重启前请保存未发送的内容。</p>
+  <p class="app-hint">微信的多个窗口显示在侧栏，可直接切换。重启前请保存未发送的内容。</p>
   <div class="app-settings">
     <div class="wh-sec">通知</div>
     <label class="wh-switch"><span>浏览器通知</span><input type="checkbox" role="switch" data-setting="enabled"></label>
@@ -452,6 +492,8 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     <p class="app-hint" data-stream-status></p>
     <div class="wh-sec">偏好</div>
     <label class="wh-switch"><span>启用切换快捷键（本浏览器）</span><input type="checkbox" role="switch" data-local="shortcuts"></label>
+    <label class="wh-switch" title="侧栏平时隐藏，鼠标移到窗口右边缘时滑出"><span>自动隐藏侧栏（本浏览器）</span><input type="checkbox" role="switch" data-local="rail-auto"></label>
+    <label class="wh-switch" title="开启后，打开 WeHarbor 时设备不会自动息屏"><span>保持屏幕常亮（本浏览器）</span><input type="checkbox" role="switch" data-local="keep-awake"></label>
     <div class="wh-field"><span>外观</span>
       <div class="wh-seg" role="radiogroup" aria-label="外观">
         <label><input type="radio" name="weharbor-theme" value="system" data-local="theme"><span>跟随系统</span></label>
@@ -498,6 +540,8 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     const feedback = panel.querySelector('.app-feedback');
     const shortcutHelp = panel.querySelector('[data-shortcut-help]');
     const shortcutToggle = panel.querySelector('[data-local="shortcuts"]');
+    const keepAwakeToggle = panel.querySelector('[data-local="keep-awake"]');
+    const railAutoToggle = panel.querySelector('[data-local="rail-auto"]');
     const themeInputs = [...panel.querySelectorAll('[data-local="theme"]')];
     const qualityInputs = [...panel.querySelectorAll('[data-local="quality"]')];
     const streamStatus = panel.querySelector('[data-stream-status]');
@@ -535,6 +579,11 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
       bottom.appendChild(m);
     }
 
+    const railWindows = document.createElement('div');
+    railWindows.className = 'wh-rail-windows'; railWindows.hidden = true;
+    railWindows.setAttribute('role', 'group'); railWindows.setAttribute('aria-label', '微信窗口');
+    railNav.querySelector('[data-view="desktop"]').after(railWindows);
+
     const stopChrome = (root) => {
       for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mousemove',
         'mouseup', 'click', 'dblclick', 'keydown', 'keyup', 'wheel', 'touchstart', 'touchmove', 'touchend', 'contextmenu']) {
@@ -543,24 +592,61 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     };
     stopChrome(shell);
 
+    // Auto-hide rail: reveal when the pointer reaches the right edge (or on a tap of the
+    // edge strip on touch screens); hide once the pointer moves away from it, unless the
+    // app manager is open.
+    const RAIL_AUTO_KEY = 'weharbor-rail-autohide';
+    let railAuto = read(RAIL_AUTO_KEY, false) === true;
+    const rail = $('#weharbor-rail');
+    const railEdge = $('#weharbor-rail-edge');
+    let railHideTimer = 0;
+    const railShown = () => document.documentElement.classList.contains('weharbor-rail-shown');
+    const showRail = () => {
+      clearTimeout(railHideTimer);
+      if (railAuto && !mobile) document.documentElement.classList.add('weharbor-rail-shown');
+    };
+    const hideRailSoon = () => {
+      clearTimeout(railHideTimer);
+      railHideTimer = setTimeout(() => {
+        if (panel.hidden) document.documentElement.classList.remove('weharbor-rail-shown');
+      }, COLLAPSE_DELAY_MS);
+    };
+    addEventListener('pointermove', (event) => {
+      if (!railAuto || mobile || event.pointerType === 'touch') return;
+      if (!railShown()) { if (event.clientX >= innerWidth - 3) showRail(); return; }
+      if (distanceToRect(event.clientX, event.clientY, rail.getBoundingClientRect()) > NEAR_PX) hideRailSoon();
+      else clearTimeout(railHideTimer);
+    }, true);
+    document.documentElement.addEventListener('mouseleave', () => { if (railAuto && railShown()) hideRailSoon(); });
+    railEdge.addEventListener('pointerdown', (event) => { event.preventDefault(); showRail(); });
+    addEventListener('pointerdown', (event) => {
+      if (railAuto && railShown() && !rail.contains(event.target) && !panel.contains(event.target)) hideRailSoon();
+    }, true);
+
     const rootStyle = document.documentElement.style;
     const syncLayoutVars = () => {
       mobile = mobileQuery.matches;
       const focus = layout.mode === 'focus' || (mobile && layout.mode !== 'desktop');
       const split = layout.mode === 'split' && !mobile;
       if (!mobile) sideWidth = Math.max(300, Math.min(sideWidth, Math.floor(innerWidth * 0.7)));
-      rootStyle.setProperty('--wh-rail', mobile ? '0px' : '56px');
+      rootStyle.setProperty('--wh-rail', mobile || railAuto ? '0px' : '56px');
+      document.documentElement.classList.toggle('weharbor-rail-auto', railAuto && !mobile);
       rootStyle.setProperty('--wh-top', mobile ? '52px' : '48px');
       rootStyle.setProperty('--wh-bottom', mobile ? 'calc(56px + env(safe-area-inset-bottom))' : '0px');
       rootStyle.setProperty('--wh-side', split ? sideWidth + 'px' : '0px');
       document.documentElement.classList.toggle('weharbor-focus', focus);
       side.hidden = !(focus || split);
-      side.style.left = focus ? (mobile ? '0' : 'var(--wh-rail)') : '';
+      side.style.left = focus ? '0' : '';
       side.style.width = focus ? 'auto' : '';
       side.style.borderLeft = focus ? '0' : '';
       bottom.hidden = !mobile;
       resizer.hidden = !split;
-      if (split) resizer.style.right = sideWidth + 'px';
+      if (split) resizer.style.right = 'calc(' + sideWidth + 'px + var(--wh-rail))';
+    };
+    const setRailAuto = (on) => {
+      railAuto = !!on; write(RAIL_AUTO_KEY, railAuto);
+      if (!railAuto) document.documentElement.classList.remove('weharbor-rail-shown');
+      syncLayoutVars(); bumpResolution(); renderShortcuts();
     };
     // Selkies reads the video parent's getBoundingClientRect() on window.resize.
     // Fire a few delayed resize events after *our* layout changes (not from the
@@ -683,6 +769,9 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     const renderShortcuts = () => {
       const enabled = readShortcutsEnabled();
       shortcutToggle.checked = enabled;
+      keepAwakeToggle.checked = keepAwake();
+      railAutoToggle.checked = railAuto;
+      keepAwakeToggle.disabled = !wakeLocks;
       for (const input of themeInputs) input.checked = input.value === read('weharbor-theme', 'system');
       const alt = isMac ? '⌥' : 'Alt';
       shortcutHelp.innerHTML = (enabled
@@ -749,26 +838,6 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
         panel.querySelector('.app-switch[data-app="' + app + '"]').classList.toggle('active', !!state.active);
         const restart = panel.querySelector('[data-action="restart"][data-app="' + app + '"]');
         if (state.restarting) restart.dataset.state = 'busy'; else delete restart.dataset.state;
-        const list = panel.querySelector('[data-windows="' + app + '"] .app-windows');
-        const windows = state.windows || [];
-        const signature = JSON.stringify(windows);
-        if (list.dataset.signature !== signature) {
-          list.dataset.signature = signature;
-          list.replaceChildren();
-          for (const window of windows) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = window.title + (window.minimized ? ' · 已最小化' : '');
-            button.title = window.title;
-            button.classList.toggle('active', !!window.active);
-            button.dataset.app = app; button.dataset.action = 'switch';
-            button.dataset.windowId = String(window.id);
-            list.appendChild(button);
-          }
-          if (!windows.length) list.textContent = '暂无窗口';
-        }
-        const summary = panel.querySelector('[data-windows="' + app + '"] summary');
-        summary.textContent = '微信窗口' + (windows.length ? ' · ' + windows.length : '');
       }
       for (const button of panel.querySelectorAll('[data-action]')) {
         button.disabled = busy || !!status[button.dataset.app]?.restarting;
@@ -777,7 +846,60 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
         input.checked = input.dataset.setting === 'enabled' ? !!settings.enabled : !!settings.apps?.[input.dataset.setting];
         input.disabled = busy || !notificationAvailable;
       }
+      renderRailWindows();
       renderStatus();
+    };
+    // Main window first, then the others in creation order (the bridge sorts them).
+    const windowLabel = (window) => {
+      const title = String(window.title || '').trim();
+      if (window.primary || ['微信', 'WeChat', 'Weixin'].includes(title)) return '主';
+      return Array.from(title.replace(/\s+/g, '')).slice(0, 2).join('') || '窗';
+    };
+    const RAIL_WINDOW_LIMIT = 6;
+    const renderRailWindows = () => {
+      const windows = status.wechat?.windows || [];
+      const signature = JSON.stringify(windows);
+      if (railWindows.dataset.signature === signature) return;
+      railWindows.dataset.signature = signature;
+      railWindows.hidden = windows.length < 2;
+      if (railWindows.hidden) { railWindows.replaceChildren(); return; }
+      const nodes = windows.slice(0, RAIL_WINDOW_LIMIT).map((window) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'wh-win';
+        b.dataset.action = 'window'; b.dataset.windowId = String(window.id);
+        const title = String(window.title || '微信') + (window.minimized ? ' · 已最小化' : '');
+        b.dataset.tip = title; b.setAttribute('aria-label', '切换到微信窗口：' + title);
+        b.setAttribute('aria-current', String(!!window.active));
+        if (window.minimized) b.dataset.minimized = '';
+        const label = document.createElement('span');
+        label.className = 'wh-win-label'; label.textContent = windowLabel(window);
+        b.appendChild(label);
+        return b;
+      });
+      if (windows.length > RAIL_WINDOW_LIMIT) {
+        const more = document.createElement('button');
+        more.type = 'button'; more.className = 'wh-win'; more.dataset.action = 'window-next';
+        more.dataset.tip = '还有 ' + (windows.length - RAIL_WINDOW_LIMIT) + ' 个窗口，点击轮换';
+        more.setAttribute('aria-label', more.dataset.tip);
+        more.innerHTML = '<span class="wh-win-label">+' + (windows.length - RAIL_WINDOW_LIMIT) + '</span>';
+        nodes.push(more);
+      }
+      railWindows.replaceChildren(...nodes);
+    };
+    // Bring a WeChat window forward. Without an id the bridge cycles windows, or
+    // restores WeChat from the tray when its main window was closed.
+    let switching = false;
+    const switchWeChatWindow = async (windowId) => {
+      if (switching) return;
+      switching = true;
+      try {
+        if (layout.mode === 'focus') setLayout({mode: 'desktop'});
+        await request('apps/wechat/switch', 'switch', windowId ? {windowId} : {});
+        document.getElementById('overlayInput')?.focus?.();
+      } catch (error) {
+        const tip = railNav.querySelector('[data-view="desktop"]');
+        if (tip) { tip.dataset.tip = error.message; setTimeout(renderNav, 2500); }
+      } finally { switching = false; await refresh(); }
     };
     const refresh = async () => {
       if (refreshing) return;
@@ -805,6 +927,7 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
       panel.hidden = true;
       launcher.setAttribute('aria-expanded', 'false');
       clearInterval(timer); timer = null;
+      if (railAuto) hideRailSoon();
       if (focus && !mobile) launcher.focus();
     };
 
@@ -824,6 +947,9 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
         {id: 'theme', group: '偏好', icon: document.documentElement.dataset.weharborTheme === 'dark' ? 'sun' : 'moon',
           label: document.documentElement.dataset.weharborTheme === 'dark' ? '切换到浅色外观' : '切换到深色外观', hint: '外观',
           words: 'theme dark light waiguan 主题 深色 浅色', run: toggleTheme},
+        {id: 'rail-auto', group: '偏好', icon: 'columns', label: railAuto ? '固定侧栏' : '自动隐藏侧栏',
+          hint: railAuto ? '侧栏常驻右侧' : '鼠标移到右边缘时滑出', words: 'sidebar rail autohide 侧栏 自动隐藏 收起 固定 cebian',
+          run: () => setRailAuto(!railAuto)},
         ...(stream ? Object.entries(stream.logic.MODES).map(([mode, meta]) => ({id: 'quality:' + mode, group: '画质', icon: 'monitor',
           label: '画质：' + meta.label, hint: meta.hint, words: 'quality huazhi 画质 清晰 流畅 fps bitrate encoder ' + mode,
           current: stream.getMode() === mode, run: () => stream.setMode(mode)})) : []),
@@ -900,11 +1026,19 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
         return;
       }
       if (t.dataset.close !== undefined) { close(true); return; }
-      if (t.dataset.view) { showView(t.dataset.view); close(); closePalette(false); return; }
+      if (t.dataset.view) {
+        // A second click on 微信 while it is already shown cycles its windows.
+        const again = t.dataset.view === 'desktop' && layout.mode === 'desktop' && t.closest('#weharbor-rail, #weharbor-bottom');
+        showView(t.dataset.view); close(); closePalette(false);
+        if (again) switchWeChatWindow();
+        return;
+      }
       const action = t.dataset.action;
       if (action === 'palette') openPalette();
       else if (action === 'settings') { if (panel.hidden) openPanel(); else close(); }
       else if (action === 'theme') toggleTheme();
+      else if (action === 'window') switchWeChatWindow(Number(t.dataset.windowId));
+      else if (action === 'window-next') switchWeChatWindow();
       else if (action === 'layout-desktop') setLayout({mode: 'desktop'});
       else if (action === 'split') setLayout({mode: 'split'});
       else if (action === 'focus') setLayout({mode: 'focus'});
@@ -938,6 +1072,8 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
       const input = event.target.closest('[data-setting],[data-local]');
       if (!input) return;
       if (input.dataset.local === 'shortcuts') { write('weharbor-dock-shortcuts', input.checked); renderShortcuts(); return; }
+      if (input.dataset.local === 'rail-auto') { setRailAuto(input.checked); return; }
+      if (input.dataset.local === 'keep-awake') { write(KEEP_AWAKE_KEY, input.checked); wakeLocks?.sync(); return; }
       if (input.dataset.local === 'theme') { write('weharbor-theme', input.value); applyTheme(input.value); return; }
       if (input.dataset.local === 'quality') { stream?.setMode(input.value); feedback.textContent = '画质已切换为' + stream?.logic.MODES[input.value].label + '。'; return; }
       if (!input.dataset.setting || busy) return;
@@ -1023,7 +1159,9 @@ html[data-weharbor-theme=dark] #weharbor-apps .wh-seg input:checked + span{backg
     if (stream) { stream.subscribe(renderStream); renderStream(stream.status()); }
     refresh().catch(() => {});
     probeMagpie();
-    setInterval(() => { if (!document.hidden) { probeMagpie(); if (panel.hidden) refresh(); } }, 30000);
+    setInterval(() => { if (!document.hidden) probeMagpie(); }, 30000);
+    setInterval(() => { if (!document.hidden && panel.hidden) refresh(); }, 4000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
     request('config').then((config) => {
       if (config.appSwitcherEnabled === false) {
         close(); shell.hidden = true;
