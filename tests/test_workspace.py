@@ -316,6 +316,21 @@ class McpTests(unittest.IsolatedAsyncioTestCase):
         from fastapi.testclient import TestClient
         self.client = TestClient(self.server.app)
     async def asyncTearDown(self): self.env.stop(); self.directory.cleanup()
+    async def test_watch_tools_are_listed_and_routed(self):
+        tools = {tool['name']: tool for tool in (await self.server.rpc({'id': 1, 'method': 'tools/list'}))['result']['tools']}
+        for name in ('wechat_watch_messages', 'wechat_unwatch_messages', 'wechat_message_watches'):
+            self.assertIn(name, tools)
+        self.assertFalse(tools['wechat_watch_messages']['annotations']['readOnlyHint'])
+        self.assertFalse(tools['wechat_watch_messages']['annotations']['destructiveHint'])
+        self.assertTrue(tools['wechat_message_watches']['annotations']['readOnlyHint'])
+        with patch.object(self.server.watches, 'create', return_value={'watch_id': 'mw_x'}) as create:
+            result = await self.server.rpc({'id': 2, 'method': 'tools/call', 'params': {'name': 'wechat_watch_messages',
+                'arguments': {'account': 'a', 'username': 'u', 'include_sent': False}}})
+        self.assertNotIn('isError', result['result'])
+        create.assert_called_once_with(account='a', username='u', include_sent=False)
+        bad = await self.server.rpc({'id': 3, 'method': 'tools/call', 'params': {'name': 'wechat_watch_messages',
+            'arguments': {'account': 'a', 'include_sent': 'yes'}}})
+        self.assertTrue(bad['result']['isError'])
     async def test_auth_origin_and_guard(self):
         self.assertEqual(self.client.get('/actions').status_code,401)
         headers={'Authorization':'Bearer '+self.server.TOKEN}

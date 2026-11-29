@@ -216,24 +216,5 @@ class HarnessClientTests(unittest.IsolatedAsyncioTestCase):
         await harness.close()
 
 
-class McpWatchToolTests(unittest.IsolatedAsyncioTestCase):
-    async def test_tools_are_listed_and_routed(self):
-        import server
-        tools = {t['name']: t for t in (await server.rpc({'id': 1, 'method': 'tools/list'}))['result']['tools']}
-        for name in ('wechat_watch_messages', 'wechat_unwatch_messages', 'wechat_message_watches'):
-            self.assertIn(name, tools)
-        self.assertFalse(tools['wechat_watch_messages']['annotations']['readOnlyHint'])
-        self.assertFalse(tools['wechat_watch_messages']['annotations']['destructiveHint'])
-        self.assertTrue(tools['wechat_message_watches']['annotations']['readOnlyHint'])
-        with patch.object(server.watches, 'create', return_value={'watch_id': 'mw_x'}) as create:
-            result = await server.rpc({'id': 2, 'method': 'tools/call', 'params': {'name': 'wechat_watch_messages',
-                'arguments': {'account': 'a', 'username': 'u', 'include_sent': False}}})
-        self.assertNotIn('isError', result['result'])
-        create.assert_called_once_with(account='a', username='u', include_sent=False)
-        bad = await server.rpc({'id': 3, 'method': 'tools/call', 'params': {'name': 'wechat_watch_messages',
-            'arguments': {'account': 'a', 'include_sent': 'yes'}}})
-        self.assertTrue(bad['result']['isError'])
-
-
 if __name__ == '__main__':
     unittest.main()
