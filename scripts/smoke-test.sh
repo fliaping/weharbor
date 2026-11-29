@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-image="${1:-weharbor:0.1.1}"
+image="${1:-weharbor:0.1.2}"
 test_parent="${WEHARBOR_TEST_ROOT:-/tmp}"
 mkdir -p "$test_parent"
 test_directory="$(mktemp -d "$test_parent/weharbor-smoke.XXXXXX")"
@@ -204,6 +204,8 @@ with urllib.request.urlopen(urllib.request.Request(url + 'weharbor-apps.js', hea
     dock = response.read()
     for marker in [b'weharbor-apps-button', b'weharbor-shell', b'matchShortcut', b'prefers-reduced-motion', b'weharbor-dock-shortcuts', b'weharbor-palette']:
         assert marker in dock, marker
+    assert re.search(rb'#weharbor-rail\{[^}]*\bright:0;', dock), 'Application rail must be on the right'
+    assert b'#dashboard-root .sidebar' in dock, 'Selkies settings sidebar integration is missing'
 with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=5) as response:
     index = response.read()
     assert re.search(rb'<script src="\./weharbor-apps\.js\?v=[0-9a-f]{12}"></script>', index)
@@ -299,13 +301,16 @@ request = urllib.request.Request('http://127.0.0.1:8766/mcp',
     headers={'Authorization':'Bearer ' + token, 'Content-Type':'application/json'})
 with urllib.request.urlopen(request, timeout=5) as response:
     tools = json.load(response)['result']['tools']
-assert len(tools) == 35
-assert {'wechat_send_file', 'wechat_chat_set_mute', 'wechat_prepare_operation', 'wechat_contact_list_labels', 'wechat_contact_set_labels'} <= {t['name'] for t in tools}
 by_name = {t['name']: t for t in tools}
+assert len(tools) == len(by_name) == 38, sorted(by_name)
+assert {'wechat_send_file', 'wechat_chat_set_mute', 'wechat_prepare_operation', 'wechat_contact_list_labels', 'wechat_contact_set_labels'} <= by_name.keys()
 assert by_name['wechat_contact_list_labels']['annotations']['readOnlyHint'] is True
 assert by_name['wechat_contact_set_labels']['inputSchema']['properties']['labels']['items'] == {'type': 'string'}
 assert by_name['wechat_sns_autorefresh']['annotations']['readOnlyHint'] is False
-print('Authenticated MCP exposes 35 tools')
+assert by_name['wechat_watch_messages']['annotations']['readOnlyHint'] is False
+assert by_name['wechat_unwatch_messages']['annotations']['readOnlyHint'] is False
+assert by_name['wechat_message_watches']['annotations']['readOnlyHint'] is True
+print(f'Authenticated MCP exposes {len(tools)} tools, including message watches')
 payload = json.dumps({'jsonrpc':'2.0','id':2,'method':'tools/list'}) + '\n'
 result = subprocess.run(['s6-setuidgid', 'abc', 'env',
     'WECHAT_ANALYSIS_MCP_TOKEN_FILE=/config/.local/share/weharbor/analysis/advanced/mcp.token',
@@ -334,7 +339,6 @@ assert stat.S_IMODE(uploads[0].stat().st_mode) == 0o400
 assert stat.S_IMODE(uploads[0].parent.stat().st_mode) == 0o700
 assert stat.S_IMODE(uploads[0].parent.parent.stat().st_mode) == 0o700
 print('Uploaded bytes and private permissions verified')
-assert len(tools) == 35
 assert {'wechat_open_chat', 'wechat_desktop_status'} <= {t['name'] for t in tools}
 print('Authenticated MCP exposes navigation and readiness alongside advanced operations')
 request = urllib.request.Request('http://127.0.0.1:8766/desktop/status',

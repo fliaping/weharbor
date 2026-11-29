@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "project_version": "0.1.1",
+  "project_version": "0.1.2",
   "platform": "linux/amd64",
   "base_image": "ghcr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:5b3f10459933740554081efbca9c8d5e006faf5116b54ab40b7bfad7c8111849",
   "wechat": {

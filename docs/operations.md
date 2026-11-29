@@ -36,7 +36,7 @@ docker compose start
 如果修改了 DATA_DIR，请使用实际路径备份。备份包含账号数据与凭据，需要妥善保管。
 
 预构建镜像已发布：compose.yaml 默认使用 ghcr.io/fliaping/weharbor:latest（最新正式版）。
-固定部署可使用版本标签（如 :0.1.1）、提交标签 sha-<提交> 或镜像 digest；edge 跟随 main。更新：
+固定部署可使用版本标签（如 :0.1.2）、提交标签 sha-<提交> 或镜像 digest；edge 跟随 main。更新：
 
 ~~~bash
 # 先将 .env 中的 WEHARBOR_IMAGE 设置为目标版本。
@@ -154,7 +154,7 @@ downloads 目录中的文件不会被提交到 Git。
 ~~~bash
 python3 scripts/prepare-assets.py
 ./scripts/build.sh
-./scripts/smoke-test.sh weharbor:0.1.1
+./scripts/smoke-test.sh weharbor:0.1.2
 ~~~
 
 在网络需要时可设置 APT_MIRROR，例如 Debian 的可信镜像站根地址（替换 http://deb.debian.org/）。

@@ -4,7 +4,7 @@ Official Linux WeChat, analytics, Magpie gateway and an AI assistant in **one br
 Self-hosted WeChat desktop, chat analysis, an AI assistant and notifications in one container. WeHarbor builds directly on the LinuxServer.io Selkies 2.0 base image
 (Debian trixie) and installs the official Linux WeChat, unmodified.
 
-Version 0.1.1 includes WeChat 4.1.13.23, WeChatDataAnalysis (fork), Magpie 0.1.1734, DeepSeek Harness 0.2.1-rc.2 and Selkies 2.0.0
+Version 0.1.2 includes WeChat 4.1.13.23, WeChatDataAnalysis (fork), Magpie 0.1.1734, DeepSeek Harness 0.2.1-rc.2 and Selkies 2.0.0
 (`ghcr.io/linuxserver/baseimage-selkies:debiantrixie`, pinned by digest), on
 linux/amd64 only. Source: [fliaping/weharbor](https://github.com/fliaping/weharbor).
 
@@ -21,9 +21,9 @@ cd weharbor
 docker compose pull && docker compose up -d
 ~~~
 
-Tags: `latest` (newest release), `0.1.1` (pinned), `edge` (main), `sha-<commit>`.
+Tags: `latest` (newest release), `0.1.2` (pinned), `edge` (main), `sha-<commit>`.
 To build locally instead, run `./scripts/build.sh` and set
-`WEHARBOR_IMAGE=weharbor:0.1.1` in `.env`.
+`WEHARBOR_IMAGE=weharbor:0.1.2` in `.env`.
 
 The pinned WeChat deb (component-assets Release) and other components are
 downloaded and SHA256-verified. WECHAT_DOWNLOAD_URL can override the address.

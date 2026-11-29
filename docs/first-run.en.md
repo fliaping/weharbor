@@ -1,6 +1,6 @@
 # First run: from WeChat login to asking the assistant
 
-Applies to WeHarbor 0.1.1 with WeChat 4.1.13.23, Selkies 2.0 and the pinned
+Applies to WeHarbor 0.1.2 with WeChat 4.1.13.23, Selkies 2.0 and the pinned
 `fliaping/WeChatDataAnalysis` (see versions.lock.json). Button labels in the
 analysis UI may differ slightly. A passing container smoke test does not verify
 key acquisition with a real account.
